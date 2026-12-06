@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy - CSE 3200 Task Manager</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .legal-wrapper {
+            min-height: 100vh;
+            padding: 36px 18px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            background: var(--bg);
+        }
+        .legal-card {
+            width: 100%;
+            max-width: 820px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 32px;
+            box-shadow: var(--shadow);
+        }
+        .legal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 16px;
+            margin-bottom: 22px;
+        }
+        .legal-header h1 {
+            font-size: 24px;
+            margin: 0;
+        }
+        .legal-meta {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+        .legal-section {
+            margin-bottom: 20px;
+        }
+        .legal-section h2 {
+            font-size: 17px;
+            margin-bottom: 8px;
+        }
+        .legal-section p, .legal-section li {
+            font-size: 14.5px;
+            line-height: 1.65;
+            color: var(--text);
+        }
+        .legal-section ul {
+            padding-left: 20px;
+            margin-top: 6px;
+        }
+        .legal-footer {
+            margin-top: 26px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+<div class="legal-wrapper">
+    <div class="legal-card">
+        <div class="legal-header">
+            <div>
+                <h1>Privacy Policy</h1>
+                <div class="legal-meta">CSE 3200 Study &amp; Task Manager &bull; Last Updated: December 2026</div>
+            </div>
+            <a href="login.html" class="btn btn-sm btn-outline">Back to Login</a>
+        </div>
+
+        <div class="legal-section">
+            <h2>1. Information We Collect</h2>
+            <ul>
+                <li><strong>Account Information:</strong> Name, email address, phone number, and date of birth provided during registration or profile updates.</li>
+                <li><strong>Academic Data:</strong> Courses, tasks, deadlines, study sessions, notifications, and uploaded task attachments.</li>
+                <li><strong>Browser Storage:</strong> Session info and optional "Remember Me" email saved in browser storage for convenience.</li>
+            </ul>
+        </div>
+
+        <div class="legal-section">
+            <h2>2. How We Use Your Information</h2>
+            <ul>
+                <li>To authenticate your account, verify OTPs, and support password recovery.</li>
+                <li>To display your dashboard, calendar events, study schedules, progress reports, and notifications.</li>
+                <li>To improve usability and demonstrate system functionality during coursework evaluation.</li>
+            </ul>
+        </div>
+
+        <div class="legal-section">
+            <h2>3. Data Storage &amp; Protection</h2>
+            <p>
+                Your task and user records are stored in the application's MySQL database, and uploaded files are stored
+                in the server's uploads directory. We do not sell your personal or academic data to third parties.
+            </p>
+        </div>
+
+        <div class="legal-section">
+            <h2>4. Your Choices</h2>
+            <p>
+                You can update your profile details in Settings, uncheck "Remember Me" or log out anytime to clear saved
+                browser session data, or request removal of test records if needed.
+            </p>
+        </div>
+
+        <div class="legal-footer">
+            <span>See also: <a href="terms.html">Terms &amp; Conditions</a></span>
+            <a href="index.html">Go to Dashboard</a>
+        </div>
+    </div>
+</div>
+</body>
+</html>

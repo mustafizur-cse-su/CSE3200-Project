@@ -66,8 +66,14 @@
             <div class="section-title">Additional Options</div>
             <div class="checkbox-group">
                 <label><input type="checkbox" id="rememberMe"> Remember Me</label>
-                <label><input type="checkbox" id="termsCheck" required> I agree to the Terms &amp; Conditions</label>
-                <label><input type="checkbox" id="privacyCheck" required> I agree to the Privacy Policy</label>
+                <label>
+                    <input type="checkbox" id="termsCheck" required>
+                    I agree to the <a href="terms.html" target="_blank">Terms &amp; Conditions</a>
+                </label>
+                <label>
+                    <input type="checkbox" id="privacyCheck" required>
+                    I agree to the <a href="privacy.html" target="_blank">Privacy Policy</a>
+                </label>
             </div>
 
             <button type="submit" class="btn" id="sendOtpBtn">Register &amp; Send Email OTP</button>
@@ -102,10 +108,16 @@
 
         <div class="auth-footer">
             Already have an account? <a href="login.html">Log in</a>
+            <div style="margin-top: 8px; font-size: 12.5px;">
+                <a href="terms.html" target="_blank">Terms &amp; Conditions</a> &bull;
+                <a href="privacy.html" target="_blank">Privacy Policy</a>
+            </div>
         </div>
     </div>
 </div>
 
+<script src="js/utils.js"></script>
+<script src="js/auth.js"></script>
 <script>
     const alertBox = document.getElementById('alertBox');
     const passwordInput = document.getElementById('password');
@@ -174,7 +186,12 @@
         const password = document.getElementById('password').value;
         const confirmPassword = document.getElementById('confirmPassword').value;
         const email = document.getElementById('email').value.trim();
+        const termsAgreed = document.getElementById('termsCheck').checked;
+        const privacyAgreed = document.getElementById('privacyCheck').checked;
 
+        if (!termsAgreed || !privacyAgreed) {
+            return showAlert('Please agree to both Terms & Conditions and Privacy Policy.', 'error');
+        }
         if (password !== confirmPassword) {
             return showAlert('Passwords do not match!', 'error');
         }
@@ -183,7 +200,7 @@
         }
 
         try {
-            const res = await fetch('/api/send-otp', {
+            const res = await fetch('/api/register/send-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email })
@@ -206,7 +223,7 @@
     async function resendOtp() {
         const email = document.getElementById('email').value.trim();
         try {
-            const res = await fetch('/api/send-otp', {
+            const res = await fetch('/api/register/send-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email })
@@ -224,9 +241,12 @@
     }
 
     async function verifyOtpAndRegister() {
+        const firstName = document.getElementById('firstName').value.trim();
+        const lastName = document.getElementById('lastName').value.trim();
         const payload = {
-            first_name: document.getElementById('firstName').value.trim(),
-            last_name: document.getElementById('lastName').value.trim(),
+            first_name: firstName,
+            last_name: lastName,
+            full_name: `${firstName} ${lastName}`.trim(),
             email: document.getElementById('email').value.trim(),
             phone: document.getElementById('phone').value.trim(),
             dob: document.getElementById('dob').value,
@@ -239,7 +259,7 @@
         }
 
         try {
-            const res = await fetch('/api/register', {
+            const res = await fetch('/api/register/verify', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
@@ -251,7 +271,9 @@
             }
 
             if (document.getElementById('rememberMe').checked) {
-                localStorage.setItem('rememberedEmail', payload.email);
+                localStorage.setItem('cse3200_remembered_email', payload.email);
+            } else {
+                localStorage.removeItem('cse3200_remembered_email');
             }
 
             showAlert('Registration & OTP Verification successful! Redirecting to login...', 'success');

@@ -1,6 +1,7 @@
 const currentUser = getUserSession();
-if (!currentUser) {
-    window.location.href = 'login.html';
+if (!currentUser || !currentUser.user_id) {
+    window.location.replace('login.html');
+    throw new Error('Unauthorized access');
 }
 
 document.getElementById('welcomeUser').textContent = `Logged in as ${currentUser.full_name} (${currentUser.email})`;

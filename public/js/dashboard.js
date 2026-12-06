@@ -1,11 +1,21 @@
+// ==========================================
+// 1. LOGIN GUARD & SESSION INITIALIZATION
+// ==========================================
 const currentUser = getUserSession();
 if (!currentUser || !currentUser.user_id) {
     window.location.replace('login.html');
     throw new Error('Unauthorized access');
 }
 
-document.getElementById('welcomeUser').textContent = `Logged in as ${currentUser.full_name} (${currentUser.email})`;
-document.getElementById('logoutBtn').addEventListener('click', logoutUser);
+const welcomeUserEl = document.getElementById('welcomeUser');
+if (welcomeUserEl) {
+    welcomeUserEl.textContent = `Logged in as ${currentUser.full_name} (${currentUser.email})`;
+}
+
+const logoutBtnEl = document.getElementById('logoutBtn');
+if (logoutBtnEl) {
+    logoutBtnEl.addEventListener('click', logoutUser);
+}
 
 const taskForm = document.getElementById('taskForm');
 const taskTableBody = document.getElementById('taskTableBody');
@@ -28,6 +38,7 @@ const sectionTitles = {
     settingsSection: 'Profile & Settings'
 };
 
+// Switch active dashboard section and load relevant view data
 function openSection(targetId) {
     document.querySelectorAll('.nav-item[data-section]').forEach((b) => {
         b.classList.toggle('active', b.dataset.section === targetId);
@@ -35,7 +46,10 @@ function openSection(targetId) {
     document.querySelectorAll('.app-section').forEach((sec) => {
         sec.style.display = sec.id === targetId ? 'block' : 'none';
     });
-    document.getElementById('pageTitle').textContent = sectionTitles[targetId] || 'Dashboard';
+    const pageTitleEl = document.getElementById('pageTitle');
+    if (pageTitleEl) {
+        pageTitleEl.textContent = sectionTitles[targetId] || 'Dashboard';
+    }
 
     if (targetId === 'calendarSection') renderCalendar();
     if (targetId === 'coursesSection') loadCourses();
@@ -60,6 +74,7 @@ function isTaskOverdue(task) {
 }
 
 /* ==================== 1 & 2. TASKS & DASHBOARD ==================== */
+// Fetch all tasks for the logged-in user and refresh dependent views
 async function loadTasks() {
     try {
         allTasks = await apiRequest(`/tasks/${currentUser.user_id}`);
@@ -152,17 +167,21 @@ function applyFiltersAndSort() {
     }
 });
 
-document.getElementById('clearFiltersBtn').addEventListener('click', () => {
-    document.getElementById('searchInput').value = '';
-    document.getElementById('filterCategory').value = '';
-    document.getElementById('filterPriority').value = '';
-    document.getElementById('filterStatus').value = '';
-    document.getElementById('filterDueDate').value = '';
-    document.getElementById('sortTasks').value = 'upcoming';
-    applyFiltersAndSort();
-});
+const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener('click', () => {
+        document.getElementById('searchInput').value = '';
+        document.getElementById('filterCategory').value = '';
+        document.getElementById('filterPriority').value = '';
+        document.getElementById('filterStatus').value = '';
+        document.getElementById('filterDueDate').value = '';
+        document.getElementById('sortTasks').value = 'upcoming';
+        applyFiltersAndSort();
+    });
+}
 
 function renderTaskTable(tasks) {
+    if (!taskTableBody) return;
     taskTableBody.innerHTML = '';
     if (!tasks.length) {
         taskTableBody.innerHTML = '<tr><td colspan="7"><div class="empty-state">No matching academic tasks found.</div></td></tr>';
@@ -201,37 +220,39 @@ function renderTaskTable(tasks) {
     });
 }
 
-taskForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    try {
-        const editId = document.getElementById('editTaskId').value;
-        const formData = new FormData();
-        formData.append('user_id', currentUser.user_id);
-        formData.append('title', document.getElementById('taskTitle').value.trim());
-        formData.append('course_name', document.getElementById('courseName').value.trim());
-        formData.append('course_code', document.getElementById('courseCode').value.trim());
-        formData.append('description', document.getElementById('taskDescription').value.trim());
-        formData.append('category', document.getElementById('taskCategory').value);
-        formData.append('priority', document.getElementById('taskPriority').value);
-        formData.append('start_date', document.getElementById('startDate').value);
-        formData.append('due_date', document.getElementById('dueDate').value);
-        formData.append('status', document.getElementById('taskStatus').value);
-        formData.append('reminder_at', document.getElementById('reminderAt').value);
+if (taskForm) {
+    taskForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        try {
+            const editId = document.getElementById('editTaskId').value;
+            const formData = new FormData();
+            formData.append('user_id', currentUser.user_id);
+            formData.append('title', document.getElementById('taskTitle').value.trim());
+            formData.append('course_name', document.getElementById('courseName').value.trim());
+            formData.append('course_code', document.getElementById('courseCode').value.trim());
+            formData.append('description', document.getElementById('taskDescription').value.trim());
+            formData.append('category', document.getElementById('taskCategory').value);
+            formData.append('priority', document.getElementById('taskPriority').value);
+            formData.append('start_date', document.getElementById('startDate').value);
+            formData.append('due_date', document.getElementById('dueDate').value);
+            formData.append('status', document.getElementById('taskStatus').value);
+            formData.append('reminder_at', document.getElementById('reminderAt').value);
 
-        const fileInput = document.getElementById('taskAttachment');
-        if (fileInput.files && fileInput.files[0]) {
-            formData.append('attachment', fileInput.files[0]);
+            const fileInput = document.getElementById('taskAttachment');
+            if (fileInput && fileInput.files && fileInput.files[0]) {
+                formData.append('attachment', fileInput.files[0]);
+            }
+
+            const res = await apiRequest(editId ? `/tasks/${editId}` : '/tasks', editId ? 'PUT' : 'POST', formData, true);
+            showAlert(res.message, 'success');
+            resetTaskForm();
+            await loadTasks();
+            await loadNotifications();
+        } catch (error) {
+            showAlert(error.message, 'error');
         }
-
-        const res = await apiRequest(editId ? `/tasks/${editId}` : '/tasks', editId ? 'PUT' : 'POST', formData, true);
-        showAlert(res.message, 'success');
-        resetTaskForm();
-        await loadTasks();
-        await loadNotifications();
-    } catch (error) {
-        showAlert(error.message, 'error');
-    }
-});
+    });
+}
 
 function populateEditForm(taskId) {
     const task = allTasks.find((t) => t.task_id === taskId);
@@ -329,6 +350,7 @@ function confirmDeleteTask(taskId) {
 }
 
 function resetTaskForm() {
+    if (!taskForm) return;
     taskForm.reset();
     document.getElementById('editTaskId').value = '';
     document.getElementById('formHeading').textContent = 'Add New Academic Task';
@@ -347,23 +369,23 @@ function setCalendarMode(mode) {
     renderCalendar();
 }
 
-document.getElementById('calViewMonth').addEventListener('click', () => setCalendarMode('month'));
-document.getElementById('calViewWeek').addEventListener('click', () => setCalendarMode('week'));
-document.getElementById('calViewDay').addEventListener('click', () => setCalendarMode('day'));
+document.getElementById('calViewMonth')?.addEventListener('click', () => setCalendarMode('month'));
+document.getElementById('calViewWeek')?.addEventListener('click', () => setCalendarMode('week'));
+document.getElementById('calViewDay')?.addEventListener('click', () => setCalendarMode('day'));
 
-document.getElementById('calTodayBtn').addEventListener('click', () => {
+document.getElementById('calTodayBtn')?.addEventListener('click', () => {
     calendarAnchorDate = new Date();
     renderCalendar();
 });
 
-document.getElementById('calPrevBtn').addEventListener('click', () => {
+document.getElementById('calPrevBtn')?.addEventListener('click', () => {
     if (calendarMode === 'month') calendarAnchorDate.setMonth(calendarAnchorDate.getMonth() - 1);
     else if (calendarMode === 'week') calendarAnchorDate.setDate(calendarAnchorDate.getDate() - 7);
     else calendarAnchorDate.setDate(calendarAnchorDate.getDate() - 1);
     renderCalendar();
 });
 
-document.getElementById('calNextBtn').addEventListener('click', () => {
+document.getElementById('calNextBtn')?.addEventListener('click', () => {
     if (calendarMode === 'month') calendarAnchorDate.setMonth(calendarAnchorDate.getMonth() + 1);
     else if (calendarMode === 'week') calendarAnchorDate.setDate(calendarAnchorDate.getDate() + 7);
     else calendarAnchorDate.setDate(calendarAnchorDate.getDate() + 1);
@@ -495,26 +517,29 @@ function renderCoursesTable() {
     }).join('');
 }
 
-document.getElementById('courseForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const editId = document.getElementById('editCourseId').value;
-    const payload = {
-        user_id: currentUser.user_id,
-        course_name: document.getElementById('cName').value.trim(),
-        course_code: document.getElementById('cCode').value.trim(),
-        instructor: document.getElementById('cInstructor').value.trim(),
-        semester: document.getElementById('cSemester').value.trim()
-    };
+const courseForm = document.getElementById('courseForm');
+if (courseForm) {
+    courseForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('editCourseId').value;
+        const payload = {
+            user_id: currentUser.user_id,
+            course_name: document.getElementById('cName').value.trim(),
+            course_code: document.getElementById('cCode').value.trim(),
+            instructor: document.getElementById('cInstructor').value.trim(),
+            semester: document.getElementById('cSemester').value.trim()
+        };
 
-    try {
-        const res = await apiRequest(editId ? `/courses/${editId}` : '/courses', editId ? 'PUT' : 'POST', payload);
-        showAlert(res.message, 'success');
-        resetCourseForm();
-        loadCourses();
-    } catch (error) {
-        showAlert(error.message, 'error');
-    }
-});
+        try {
+            const res = await apiRequest(editId ? `/courses/${editId}` : '/courses', editId ? 'PUT' : 'POST', payload);
+            showAlert(res.message, 'success');
+            resetCourseForm();
+            loadCourses();
+        } catch (error) {
+            showAlert(error.message, 'error');
+        }
+    });
+}
 
 function editCourse(courseId) {
     const c = allCourses.find((item) => item.course_id === courseId);
@@ -551,7 +576,8 @@ function viewCourseTasks(courseCode) {
 }
 
 function resetCourseForm() {
-    document.getElementById('courseForm').reset();
+    if (!courseForm) return;
+    courseForm.reset();
     document.getElementById('editCourseId').value = '';
     document.getElementById('courseFormHeading').textContent = 'Add New Course';
     document.getElementById('saveCourseBtn').textContent = 'Add Course';
@@ -569,11 +595,14 @@ async function loadStudySessions() {
 
 function renderStudySessions() {
     const tbody = document.getElementById('studyTableBody');
-    const filterDay = document.getElementById('filterStudyDay').value;
+    const filterDay = document.getElementById('filterStudyDay')?.value || '';
     if (!tbody) return;
 
     const doneCount = allSessions.filter((s) => s.is_completed).length;
-    document.getElementById('studyCompletionSummary').textContent = `${doneCount}/${allSessions.length} Completed`;
+    const summaryEl = document.getElementById('studyCompletionSummary');
+    if (summaryEl) {
+        summaryEl.textContent = `${doneCount}/${allSessions.length} Completed`;
+    }
 
     const list = filterDay ? allSessions.filter((s) => s.day_of_week === filterDay) : allSessions;
     if (!list.length) {
@@ -596,27 +625,30 @@ function renderStudySessions() {
     `).join('');
 }
 
-document.getElementById('filterStudyDay').addEventListener('change', renderStudySessions);
+document.getElementById('filterStudyDay')?.addEventListener('change', renderStudySessions);
 
-document.getElementById('studyForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-        const res = await apiRequest('/study-sessions', 'POST', {
-            user_id: currentUser.user_id,
-            subject: document.getElementById('studySubject').value.trim(),
-            day_of_week: document.getElementById('studyDay').value,
-            session_date: document.getElementById('studyDate').value,
-            start_time: document.getElementById('studyStart').value,
-            end_time: document.getElementById('studyEnd').value,
-            description: document.getElementById('studyDesc').value.trim()
-        });
-        showAlert(res.message, 'success');
-        document.getElementById('studyForm').reset();
-        loadStudySessions();
-    } catch (error) {
-        showAlert(error.message, 'error');
-    }
-});
+const studyForm = document.getElementById('studyForm');
+if (studyForm) {
+    studyForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+            const res = await apiRequest('/study-sessions', 'POST', {
+                user_id: currentUser.user_id,
+                subject: document.getElementById('studySubject').value.trim(),
+                day_of_week: document.getElementById('studyDay').value,
+                session_date: document.getElementById('studyDate').value,
+                start_time: document.getElementById('studyStart').value,
+                end_time: document.getElementById('studyEnd').value,
+                description: document.getElementById('studyDesc').value.trim()
+            });
+            showAlert(res.message, 'success');
+            studyForm.reset();
+            loadStudySessions();
+        } catch (error) {
+            showAlert(error.message, 'error');
+        }
+    });
+}
 
 async function toggleStudySession(sessionId) {
     try {
@@ -652,10 +684,15 @@ function renderProgressReport() {
     const weeklyDone = completedTasks.filter((t) => new Date(t.due_date) >= weekAgo).length;
     const monthlyDone = completedTasks.filter((t) => new Date(t.due_date) >= monthStart).length;
 
-    document.getElementById('repOverallPct').textContent = `${pct}%`;
-    document.getElementById('repCompVsPend').textContent = `${completedTasks.length} / ${pendingCount}`;
-    document.getElementById('repWeeklyCount').textContent = weeklyDone;
-    document.getElementById('repMonthlyCount').textContent = monthlyDone;
+    const repPctEl = document.getElementById('repOverallPct');
+    const repCompPendEl = document.getElementById('repCompVsPend');
+    const repWeeklyEl = document.getElementById('repWeeklyCount');
+    const repMonthlyEl = document.getElementById('repMonthlyCount');
+
+    if (repPctEl) repPctEl.textContent = `${pct}%`;
+    if (repCompPendEl) repCompPendEl.textContent = `${completedTasks.length} / ${pendingCount}`;
+    if (repWeeklyEl) repWeeklyEl.textContent = weeklyDone;
+    if (repMonthlyEl) repMonthlyEl.textContent = monthlyDone;
 
     // Graphical bars for statuses & priorities
     const chartBox = document.getElementById('statusChartContainer');
@@ -704,11 +741,11 @@ function renderProgressReport() {
         return `
             <div style="margin-bottom: 14px;">
                 <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:600;">
-                    <span>${escapeHtml(code)} (${data.completed}/${data.total} completed)</span>
-                    <span>${cPct}%</span>
+                    <span>${escapeHtml(code)}</span>
+                    <span>${data.completed}/${data.total} (${cPct}%)</span>
                 </div>
                 <div class="progress-track">
-                    <div class="progress-fill" style="width:${cPct}%;"></div>
+                    <div style="height:100%; width:${cPct}%; background:var(--primary); transition:width 0.3s ease;"></div>
                 </div>
             </div>
         `;
@@ -719,105 +756,121 @@ function renderProgressReport() {
 async function loadNotifications() {
     try {
         allNotifications = await apiRequest(`/notifications/${currentUser.user_id}`);
-        const unread = allNotifications.filter((n) => !n.is_read).length;
+        renderNotifications();
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+}
 
-        const badge = document.getElementById('unreadBadge');
-        const topCount = document.getElementById('topUnreadCount');
-        if (badge) {
-            badge.textContent = unread;
-            badge.style.display = unread > 0 ? 'inline-block' : 'none';
-        }
-        if (topCount) topCount.textContent = unread;
+function renderNotifications() {
+    const listBox = document.getElementById('notificationsList');
+    const badgeEl = document.getElementById('unreadNotifBadge');
 
-        const list = document.getElementById('notificationsList');
-        if (!list) return;
-        if (!allNotifications.length) {
-            list.innerHTML = '<div class="empty-state">No notifications right now.</div>';
-            return;
-        }
+    const unreadCount = allNotifications.filter((n) => !n.is_read).length;
+    if (badgeEl) {
+        badgeEl.textContent = unreadCount;
+        badgeEl.style.display = unreadCount > 0 ? 'inline-block' : 'none';
+    }
 
-        list.innerHTML = allNotifications.map((n) => `
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:12px; border:1px solid var(--border); border-radius:10px; margin-bottom:10px; background:${n.is_read ? 'transparent' : 'var(--surface-subtle)'}; gap:10px; flex-wrap:wrap;">
-                <div>
-                    <span class="badge ${n.type === 'overdue' ? 'badge-overdue' : (n.type === 'completed' ? 'badge-completed' : 'badge-progress')}" style="margin-right:6px;">${escapeHtml(n.type.toUpperCase())}</span>
-                    <strong>${escapeHtml(n.title)}</strong>
-                    <p style="font-size:13.5px; color:var(--text-muted); margin-top:4px;">${escapeHtml(n.message)}</p>
-                </div>
-                ${n.is_read ? '<small style="color:var(--text-muted);">Read</small>' : `<button type="button" class="btn btn-sm btn-outline" onclick="markNotificationRead(${n.notification_id})">Mark Read</button>`}
+    if (!listBox) return;
+    if (!allNotifications.length) {
+        listBox.innerHTML = '<div class="empty-state">No notifications yet.</div>';
+        return;
+    }
+
+    listBox.innerHTML = allNotifications.map((n) => `
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:12px; border-bottom:1px solid var(--border); opacity:${n.is_read ? '0.65' : '1'};">
+            <div>
+                <strong>${escapeHtml(n.title || 'Notification')}</strong>
+                <div style="font-size:13.5px; color:var(--text-muted); margin-top:4px;">${escapeHtml(n.message || '')}</div>
             </div>
-        `).join('');
-    } catch (error) {
-        console.error(error);
-    }
+            <div class="action-buttons">
+                ${!n.is_read ? `<button type="button" class="btn btn-sm btn-outline" onclick="markNotificationRead(${n.notification_id})">Mark Read</button>` : ''}
+                <button type="button" class="btn btn-sm btn-danger" onclick="deleteNotification(${n.notification_id})">Delete</button>
+            </div>
+        </div>
+    `).join('');
 }
 
-async function markNotificationRead(id) {
+async function markNotificationRead(notificationId) {
     try {
-        await apiRequest(`/notifications/${id}/read`, 'PATCH');
+        await apiRequest(`/notifications/${notificationId}/read`, 'PATCH');
         loadNotifications();
     } catch (error) {
         showAlert(error.message, 'error');
     }
 }
 
-document.getElementById('markAllReadBtn').addEventListener('click', async () => {
+async function markAllNotificationsRead() {
     try {
-        await apiRequest(`/notifications/user/${currentUser.user_id}/read-all`, 'PATCH');
+        await apiRequest(`/notifications/read-all/${currentUser.user_id}`, 'PATCH');
         loadNotifications();
     } catch (error) {
         showAlert(error.message, 'error');
     }
-});
+}
 
-/* ==================== 8. SETTINGS & PROFILE ==================== */
+async function deleteNotification(notificationId) {
+    try {
+        await apiRequest(`/notifications/${notificationId}`, 'DELETE');
+        loadNotifications();
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+}
+
+/* ==================== 8. PROFILE & SETTINGS ==================== */
 function populateProfileForm() {
-    const user = getUserSession();
-    if (!user) return;
-    document.getElementById('profFirstName').value = user.first_name || '';
-    document.getElementById('profLastName').value = user.last_name || '';
-    document.getElementById('profEmail').value = user.email || '';
-    document.getElementById('profPhone').value = user.phone || '';
-    document.getElementById('profDob').value = user.dob ? String(user.dob).split('T')[0] : '';
-    document.getElementById('profNewPassword').value = '';
+    const nameInput = document.getElementById('profileFullName');
+    const emailInput = document.getElementById('profileEmail');
+    const phoneInput = document.getElementById('profilePhone');
+    const dobInput = document.getElementById('profileDob');
+
+    if (nameInput) nameInput.value = currentUser.full_name || '';
+    if (emailInput) emailInput.value = currentUser.email || '';
+    if (phoneInput) phoneInput.value = currentUser.phone || '';
+    if (dobInput && currentUser.dob) dobInput.value = String(currentUser.dob).split('T')[0];
 }
 
-document.getElementById('profileForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-        const res = await apiRequest(`/users/${currentUser.user_id}`, 'PUT', {
-            first_name: document.getElementById('profFirstName').value.trim(),
-            last_name: document.getElementById('profLastName').value.trim(),
-            phone: document.getElementById('profPhone').value.trim(),
-            dob: document.getElementById('profDob').value,
-            password: document.getElementById('profNewPassword').value
-        });
-        saveUserSession(res.user);
-        document.getElementById('welcomeUser').textContent = `Logged in as ${res.user.full_name} (${res.user.email})`;
-        showAlert(res.message, 'success');
-    } catch (error) {
-        showAlert(error.message, 'error');
-    }
-});
+const profileForm = document.getElementById('profileForm');
+if (profileForm) {
+    profileForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+            const payload = {
+                full_name: document.getElementById('profileFullName').value.trim(),
+                phone: document.getElementById('profilePhone').value.trim(),
+                dob: document.getElementById('profileDob').value
+            };
+            const res = await apiRequest(`/users/${currentUser.user_id}`, 'PUT', payload);
+            const updatedUser = { ...currentUser, ...payload };
+            saveUserSession(updatedUser);
+            if (welcomeUserEl) {
+                welcomeUserEl.textContent = `Logged in as ${updatedUser.full_name} (${updatedUser.email})`;
+            }
+            showAlert(res.message || 'Profile updated successfully.', 'success');
+        } catch (error) {
+            showAlert(error.message, 'error');
+        }
+    });
+}
 
-/* ==================== SHARED MODAL ==================== */
-function openModal(title, htmlContent) {
+/* ==================== MODAL & INITIAL LOAD ==================== */
+function openModal(title, bodyHtml) {
+    const modal = document.getElementById('infoModal');
+    if (!modal) return;
     document.getElementById('modalTitle').textContent = title;
-    document.getElementById('modalBody').innerHTML = htmlContent;
-    document.getElementById('appModal').classList.add('open');
+    document.getElementById('modalBody').innerHTML = bodyHtml;
+    modal.classList.add('open');
 }
 
 function closeModal() {
-    document.getElementById('appModal').classList.remove('open');
+    const modal = document.getElementById('infoModal');
+    if (modal) modal.classList.remove('open');
 }
 
-function closeModalOnBackdrop(event) {
-    if (event.target.id === 'appModal') closeModal();
-}
-
-// Initial Data Bootstrap
-(async function initApp() {
-    await loadCourses();
-    await loadTasks();
-    await loadStudySessions();
-    await loadNotifications();
-})();
+document.addEventListener('DOMContentLoaded', () => {
+    loadTasks();
+    loadCourses();
+    loadNotifications();
+});

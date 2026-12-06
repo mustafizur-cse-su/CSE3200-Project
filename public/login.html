@@ -3,36 +3,92 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - CSE 3200 Task Manager</title>
+    <title>Login - CSE 3200 Study &amp; Task Manager</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <div class="auth-wrapper">
-        <div class="auth-card">
-            <h2>Welcome Back</h2>
-            <p class="subtitle">Log in to manage your CSE coursework</p>
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <h2>Welcome Back</h2>
+        <p class="subtitle">Log in to manage your CSE 3200 academic tasks</p>
 
-            <div id="messageBox" class="alert"></div>
+        <div id="messageBox" class="alert"></div>
 
-            <form id="loginForm">
-                <div class="form-group">
-                    <label for="loginEmail">Email Address</label>
-                    <input type="email" id="loginEmail" placeholder="student@university.edu" required>
-                </div>
-                <div class="form-group">
-                    <label for="loginPassword">Password</label>
-                    <input type="password" id="loginPassword" placeholder="Enter your password" required>
-                </div>
-                <button type="submit" class="btn">Log In</button>
-            </form>
-
-            <div class="auth-footer">
-                Don't have an account? <a href="register.html">Register here</a>
+        <!-- Login Form -->
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="loginEmail">Email Address</label>
+                <input type="email" id="loginEmail" placeholder="you@example.com" required>
             </div>
+
+            <div class="form-group">
+                <label for="loginPassword">Password</label>
+                <div class="password-wrapper">
+                    <input type="password" id="loginPassword" placeholder="Enter your password" required>
+                    <button type="button" class="toggle-pass" id="toggleLoginPass">Show</button>
+                </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin: 10px 0 18px; font-size:13.5px;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="checkbox" id="rememberMe" style="width:16px; height:16px; accent-color:var(--primary);">
+                    <span>Remember Me</span>
+                </label>
+                <button type="button" id="openResetModalBtn" style="background:none; border:none; color:var(--primary); font-weight:600; cursor:pointer;">
+                    Forgot Password?
+                </button>
+            </div>
+
+            <button type="submit" id="loginBtn" class="btn btn-block">Log In</button>
+        </form>
+
+        <div class="auth-footer">
+            Don't have an account? <a href="register.html">Create Account</a>
         </div>
     </div>
+</div>
 
-    <script src="js/utils.js"></script>
-    <script src="js/auth.js"></script>
+<!-- Forgot Password Modal -->
+<div id="resetModal" class="modal-backdrop">
+    <div class="modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3>Reset Password</h3>
+            <button type="button" class="btn btn-sm btn-outline" id="closeResetModalBtn">Close</button>
+        </div>
+        <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:14px;">
+            Enter your registered email to receive a 6-digit verification OTP.
+        </p>
+
+        <div id="resetAlertBox" class="alert"></div>
+
+        <!-- Step 1: Send Reset OTP -->
+        <form id="sendResetOtpForm">
+            <div class="form-group">
+                <label for="resetEmail">Registered Email Address</label>
+                <input type="email" id="resetEmail" placeholder="you@example.com" required>
+            </div>
+            <button type="submit" id="sendResetOtpBtn" class="btn btn-block">Send Reset OTP</button>
+        </form>
+
+        <!-- Step 2: Verify OTP & Set New Password -->
+        <form id="confirmResetForm" style="display:none; margin-top:14px; border-top:1px solid var(--border); padding-top:14px;">
+            <div class="form-group">
+                <label for="resetOtp">6-Digit OTP</label>
+                <input type="text" id="resetOtp" maxlength="6" placeholder="123456" required>
+            </div>
+            <div class="form-group">
+                <label for="newResetPassword">New Password</label>
+                <div class="password-wrapper">
+                    <input type="password" id="newResetPassword" minlength="6" placeholder="Minimum 6 characters" required>
+                    <button type="button" class="toggle-pass" id="toggleResetPass">Show</button>
+                </div>
+            </div>
+            <button type="submit" id="confirmResetBtn" class="btn btn-success btn-block">Reset Password</button>
+        </form>
+    </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/login.js"></script>
 </body>
 </html>

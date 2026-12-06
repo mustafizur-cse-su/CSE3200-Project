@@ -4,39 +4,399 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register - CSE 3200 Task Manager</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .auth-card.wide { max-width: 520px; }
+        .section-title {
+            font-size: 0.82rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--primary);
+            font-weight: 700;
+            margin: 18px 0 10px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid var(--border);
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .password-wrapper { position: relative; }
+        .toggle-pass {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .strength-bar {
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            margin-top: 6px;
+            overflow: hidden;
+        }
+        .strength-fill {
+            height: 100%;
+            width: 0%;
+            transition: width 0.25s ease, background-color 0.25s ease;
+        }
+        .strength-text {
+            font-size: 0.78rem;
+            color: var(--muted);
+            margin-top: 4px;
+            display: block;
+        }
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 14px 0 18px;
+            font-size: 0.88rem;
+            color: #334155;
+        }
+        .checkbox-group label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .checkbox-group input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--primary);
+        }
+        .divider {
+            display: flex;
+            align-items: center;
+            text-align: center;
+            margin: 16px 0;
+            color: var(--muted);
+            font-size: 0.84rem;
+        }
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid var(--border);
+        }
+        .divider span { padding: 0 10px; }
+        .btn-google {
+            background: #ffffff;
+            color: #1e293b;
+            border: 1.5px solid var(--border);
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .btn-google:hover {
+            background: #f8fafc;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        .otp-box {
+            display: none;
+            margin-top: 16px;
+            padding: 18px;
+            background: #f8fafc;
+            border: 1.5px solid var(--primary);
+            border-radius: 10px;
+            text-align: center;
+        }
+        .otp-box input {
+            text-align: center;
+            letter-spacing: 6px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin: 12px 0;
+        }
+        .resend-link {
+            background: none;
+            border: none;
+            color: var(--primary);
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.86rem;
+            margin-top: 10px;
+        }
+        .resend-link:disabled {
+            color: var(--muted);
+            cursor: not-allowed;
+        }
+        @media (max-width: 540px) {
+            .form-row { grid-template-columns: 1fr; }
+        }
+    </style>
 </head>
 <body>
-    <div class="auth-wrapper">
-        <div class="auth-card">
-            <h2>Create Account</h2>
-            <p class="subtitle">Register to start organizing your tasks</p>
+<div class="auth-wrapper">
+    <div class="auth-card wide">
+        <h2>Create Account</h2>
+        <p class="subtitle">Register to start organizing your academic tasks</p>
 
-            <div id="messageBox" class="alert"></div>
+        <div id="alertBox" class="alert"></div>
 
-            <form id="registerForm">
+        <!-- Step 1: Registration Form -->
+        <form id="registerForm">
+            <div class="section-title">1. Personal Information</div>
+            <div class="form-row">
                 <div class="form-group">
-                    <label for="regName">Full Name</label>
-                    <input type="text" id="regName" placeholder="Full Name" required>
+                    <label for="firstName">First Name</label>
+                    <input type="text" id="firstName" placeholder="e.g. Mustafizur" required>
                 </div>
                 <div class="form-group">
-                    <label for="regEmail">Email Address</label>
-                    <input type="email" id="regEmail" placeholder="student@university.edu" required>
+                    <label for="lastName">Last Name</label>
+                    <input type="text" id="lastName" placeholder="e.g. Rahman" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" placeholder="student@example.com" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="phone">Phone Number</label>
+                    <input type="tel" id="phone" placeholder="017XXXXXXXX" required>
                 </div>
                 <div class="form-group">
-                    <label for="regPassword">Password</label>
-                    <input type="password" id="regPassword" placeholder="Minimum 4 characters" minlength="4" required>
+                    <label for="dob">Date of Birth</label>
+                    <input type="date" id="dob" required>
                 </div>
-                <button type="submit" class="btn">Register</button>
-            </form>
+            </div>
 
-            <div class="auth-footer">
-                Already have an account? <a href="login.html">Log in here</a>
+            <div class="section-title">2. Account Security</div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <div class="password-wrapper">
+                    <input type="password" id="password" placeholder="Create a strong password" required>
+                    <button type="button" class="toggle-pass" onclick="togglePassword('password', this)">Show</button>
+                </div>
+                <div class="strength-bar"><div id="strengthFill" class="strength-fill"></div></div>
+                <span id="strengthText" class="strength-text">Password strength: Enter password</span>
+            </div>
+
+            <div class="form-group">
+                <label for="confirmPassword">Confirm Password</label>
+                <div class="password-wrapper">
+                    <input type="password" id="confirmPassword" placeholder="Re-enter password" required>
+                    <button type="button" class="toggle-pass" onclick="togglePassword('confirmPassword', this)">Show</button>
+                </div>
+            </div>
+
+            <div class="section-title">3. Additional Options</div>
+            <div class="checkbox-group">
+                <label><input type="checkbox" id="rememberMe"> Remember Me</label>
+                <label><input type="checkbox" id="termsCheck" required> I agree to the Terms &amp; Conditions</label>
+                <label><input type="checkbox" id="privacyCheck" required> I agree to the Privacy Policy</label>
+            </div>
+
+            <button type="submit" class="btn" id="sendOtpBtn">Register &amp; Send Email OTP</button>
+
+            <div class="divider"><span>OR</span></div>
+
+            <button type="button" class="btn btn-google" onclick="continueWithGoogle()">
+                <svg width="18" height="18" viewBox="0 0 48 48">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                </svg>
+                Continue with Google
+            </button>
+        </form>
+
+        <!-- Step 2: Email OTP Verification -->
+        <div id="otpSection" class="otp-box">
+            <h3 style="margin-bottom: 6px; color: var(--text);">Email OTP Verification</h3>
+            <p style="font-size: 0.88rem; color: var(--muted);">
+                Enter the 6-digit OTP sent to <strong id="otpEmailDisplay"></strong>
+            </p>
+            <div class="form-group">
+                <input type="text" id="otpInput" maxlength="6" placeholder="------">
+            </div>
+            <button type="button" class="btn btn-success" onclick="verifyOtpAndRegister()">Verify &amp; Complete Registration</button>
+            <div>
+                <button type="button" id="resendOtpBtn" class="resend-link" onclick="resendOtp()">Resend OTP</button>
             </div>
         </div>
-    </div>
 
-    <script src="js/utils.js"></script>
-    <script src="js/auth.js"></script>
+        <div class="auth-footer">
+            Already have an account? <a href="login.html">Log in</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    const alertBox = document.getElementById('alertBox');
+    const passwordInput = document.getElementById('password');
+    const strengthFill = document.getElementById('strengthFill');
+    const strengthText = document.getElementById('strengthText');
+    let resendTimer = null;
+
+    function showAlert(message, type) {
+        alertBox.textContent = message;
+        alertBox.className = 'alert ' + (type === 'error' ? 'alert-error' : 'alert-success');
+    }
+
+    function togglePassword(inputId, btn) {
+        const input = document.getElementById(inputId);
+        if (input.type === 'password') {
+            input.type = 'text';
+            btn.textContent = 'Hide';
+        } else {
+            input.type = 'password';
+            btn.textContent = 'Show';
+        }
+    }
+
+    // Password Strength Indicator
+    passwordInput.addEventListener('input', () => {
+        const val = passwordInput.value;
+        let score = 0;
+        if (val.length >= 6) score++;
+        if (val.length >= 8) score++;
+        if (/[A-Z]/.test(val)) score++;
+        if (/[0-9]/.test(val)) score++;
+        if (/[^A-Za-z0-9]/.test(val)) score++;
+
+        const levels = [
+            { width: '0%', color: '#e2e8f0', text: 'Enter password' },
+            { width: '25%', color: '#dc2626', text: 'Weak (add numbers & uppercase)' },
+            { width: '50%', color: '#f59e0b', text: 'Fair' },
+            { width: '75%', color: '#2563eb', text: 'Good' },
+            { width: '100%', color: '#16a34a', text: 'Strong' }
+        ];
+        const level = val.length === 0 ? levels[0] : levels[Math.min(score, 4)];
+        strengthFill.style.width = level.width;
+        strengthFill.style.backgroundColor = level.color;
+        strengthText.textContent = 'Password strength: ' + level.text;
+    });
+
+    function startResendCooldown() {
+        const btn = document.getElementById('resendOtpBtn');
+        let seconds = 30;
+        btn.disabled = true;
+        btn.textContent = `Resend OTP (${seconds}s)`;
+        clearInterval(resendTimer);
+        resendTimer = setInterval(() => {
+            seconds--;
+            if (seconds <= 0) {
+                clearInterval(resendTimer);
+                btn.disabled = false;
+                btn.textContent = 'Resend OTP';
+            } else {
+                btn.textContent = `Resend OTP (${seconds}s)`;
+            }
+        }, 1000);
+    }
+
+    // Step 1: Validate & Request OTP
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const password = document.getElementById('password').value;
+        const confirmPassword = document.getElementById('confirmPassword').value;
+        const email = document.getElementById('email').value.trim();
+
+        if (password !== confirmPassword) {
+            return showAlert('Passwords do not match!', 'error');
+        }
+        if (password.length < 6) {
+            return showAlert('Password must be at least 6 characters long.', 'error');
+        }
+
+        try {
+            const res = await fetch('/api/send-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email })
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                return showAlert(data.message || 'Failed to send OTP.', 'error');
+            }
+
+            document.getElementById('otpEmailDisplay').textContent = email;
+            document.getElementById('otpSection').style.display = 'block';
+            showAlert(data.message, 'success');
+            startResendCooldown();
+        } catch (err) {
+            showAlert('Server error while sending OTP.', 'error');
+        }
+    });
+
+    // Resend OTP
+    async function resendOtp() {
+        const email = document.getElementById('email').value.trim();
+        try {
+            const res = await fetch('/api/send-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                showAlert('New OTP sent! ' + data.message, 'success');
+                startResendCooldown();
+            } else {
+                showAlert(data.message || 'Could not resend OTP.', 'error');
+            }
+        } catch (err) {
+            showAlert('Server error while resending OTP.', 'error');
+        }
+    }
+
+    // Step 2: Verify OTP & Save User
+    async function verifyOtpAndRegister() {
+        const payload = {
+            first_name: document.getElementById('firstName').value.trim(),
+            last_name: document.getElementById('lastName').value.trim(),
+            email: document.getElementById('email').value.trim(),
+            phone: document.getElementById('phone').value.trim(),
+            dob: document.getElementById('dob').value,
+            password: document.getElementById('password').value,
+            otp: document.getElementById('otpInput').value.trim()
+        };
+
+        if (!payload.otp || payload.otp.length !== 6) {
+            return showAlert('Please enter the 6-digit OTP.', 'error');
+        }
+
+        try {
+            const res = await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                return showAlert(data.message || 'Registration failed.', 'error');
+            }
+
+            if (document.getElementById('rememberMe').checked) {
+                localStorage.setItem('rememberedEmail', payload.email);
+            }
+
+            showAlert('Registration & OTP Verification successful! Redirecting to login...', 'success');
+            setTimeout(() => { window.location.href = 'login.html'; }, 1500);
+        } catch (err) {
+            showAlert('Server error during registration.', 'error');
+        }
+    }
+
+    function continueWithGoogle() {
+        showAlert('Google OAuth requires Google Cloud Client ID configuration. Please use Email OTP registration for local demo.', 'error');
+    }
+</script>
 </body>
 </html>

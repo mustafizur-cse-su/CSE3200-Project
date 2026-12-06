@@ -1,29 +1,40 @@
-app.post('/api/login', async (req, res) => {
-    const { email, password } = req.body;
+const API_BASE_URL = 'http://localhost:3000/api';
 
-    if (!email || !password) {
-        return res.status(400).json({ message: 'Email and password are required.' });
+async function apiRequest(endpoint, method = 'GET', bodyData = null) {
+    const options = {
+        method,
+        headers: { 'Content-Type': 'application/json' }
+    };
+    if (bodyData) {
+        options.body = JSON.stringify(bodyData);
     }
 
-    try {
-        const [rows] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
-        if (rows.length === 0 || rows[0].password !== password) {
-            return res.status(401).json({ message: 'Invalid email or password.' });
-        }
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, options);
+    const data = await response.json();
 
-        const user = rows[0];
-        res.json({
-            message: 'Login successful!',
-            user: {
-                user_id: user.user_id,
-                first_name: user.first_name,
-                last_name: user.last_name,
-                full_name: user.full_name,
-                email: user.email
-            }
-        });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Server error during login.' });
+    if (!response.ok) {
+        throw new Error(data.message || 'Something went wrong');
     }
-});
+    return data;
+}
+
+function showAlert(message, type = 'error') {
+    const box = document.getElementById('messageBox');
+    if (!box) return;
+    box.textContent = message;
+    box.className = `alert alert-${type}`;
+}
+
+function saveUserSession(user) {
+    localStorage.setItem('cse3200_user', JSON.stringify(user));
+}
+
+function getUserSession() {
+    const raw = localStorage.getItem('cse3200_user');
+    return raw ? JSON.parse(raw) : null;
+}
+
+function logoutUser() {
+    localStorage.removeItem('cse3200_user');
+    window.location.href = 'login.html';
+}

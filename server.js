@@ -1,3 +1,23 @@
+const express = require('express');
+const mysql = require('mysql2/promise');
+const path = require('path');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+const db = mysql.createPool({
+    host: 'localhost',
+    user: 'root',
+    password: '',
+    database: 'cse3200_task_db',
+    waitForConnections: true,
+    connectionLimit: 10
+});
+
 // In-memory OTP store (email -> { otp, expiresAt })
 const otpStore = new Map();
 
@@ -9,7 +29,6 @@ app.post('/api/send-otp', async (req, res) => {
     }
 
     try {
-        // Check if email already exists
         const [existing] = await db.query('SELECT user_id FROM users WHERE email = ?', [email]);
         if (existing.length > 0) {
             return res.status(409).json({ message: 'Email is already registered.' });
@@ -60,4 +79,10 @@ app.post('/api/register', async (req, res) => {
         }
         res.status(500).json({ message: 'Server error during registration.' });
     }
+});
+
+// এখানে আপনার বাকি রুটগুলো (/api/login, /api/tasks ইত্যাদি) রাখুন
+
+app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
 });

@@ -3,61 +3,263 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - CSE 3200 Task Manager</title>
+    <title>Academic Management System - CSE 3200</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <nav class="navbar">
-        <h3>CSE 3200 Study & Task Manager</h3>
-        <div>
-            <span id="welcomeUser" style="margin-right: 14px; font-weight: 600;"></span>
-            <button id="logoutBtn" class="btn btn-sm btn-danger">Logout</button>
+<div class="app-layout">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar no-print">
+        <div class="brand-box">
+            <h3>CSE 3200 Manager</h3>
+            <p>Academic Task &amp; Study Suite</p>
         </div>
-    </nav>
 
-    <div class="container">
+        <button type="button" class="nav-item active" data-section="dashboardSection">Dashboard</button>
+        <button type="button" class="nav-item" data-section="tasksSection">My Tasks</button>
+        <button type="button" class="nav-item" data-section="calendarSection">Calendar</button>
+        <button type="button" class="nav-item" data-section="coursesSection">My Courses</button>
+        <button type="button" class="nav-item" data-section="scheduleSection">Study Schedule</button>
+        <button type="button" class="nav-item" data-section="progressSection">Progress Report</button>
+        <button type="button" class="nav-item" data-section="notificationsSection">
+            <span>Notifications</span>
+            <span id="unreadBadge" class="nav-badge" style="display:none;">0</span>
+        </button>
+        <button type="button" class="nav-item" data-section="settingsSection">Settings</button>
+        <button type="button" class="nav-item logout-nav" id="logoutBtn">Logout</button>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <h2 id="pageTitle">Dashboard Overview</h2>
+                <small id="welcomeUser" style="color: var(--text-muted); font-weight: 600;"></small>
+            </div>
+            <div class="topbar-actions">
+                <button type="button" class="btn btn-sm btn-outline" id="themeToggleBtn" onclick="toggleTheme()">Dark Mode</button>
+                <button type="button" class="btn btn-sm" onclick="window.print()">Export PDF</button>
+            </div>
+        </header>
+
         <div id="messageBox" class="alert"></div>
 
-        <!-- CREATE / UPDATE Form -->
-        <div class="card">
-            <h4 id="formHeading" style="margin-bottom: 14px;">Add New Academic Task</h4>
-            <form id="taskForm" class="task-form-grid">
-                <input type="hidden" id="editTaskId">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="taskTitle">Task Title</label>
-                    <input type="text" id="taskTitle" placeholder="e.g., Web Lab Final Project" required>
+        <!-- 1. Dashboard Overview -->
+        <section id="dashboardSection" class="app-section">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="label">Total Tasks</div>
+                    <div class="value" id="statTotal">0</div>
                 </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="courseCode">Course Code</label>
-                    <input type="text" id="courseCode" placeholder="e.g., CSE 3200" required>
+                <div class="stat-card">
+                    <div class="label">Completed Tasks</div>
+                    <div class="value" id="statCompleted" style="color:#16a34a;">0</div>
                 </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="dueDate">Due Date</label>
-                    <input type="date" id="dueDate" required>
+                <div class="stat-card">
+                    <div class="label">Pending Tasks</div>
+                    <div class="value" id="statPending" style="color:#d97706;">0</div>
                 </div>
-                <button type="submit" id="saveTaskBtn" class="btn">Add Task</button>
-            </form>
-        </div>
+                <div class="stat-card">
+                    <div class="label">Overdue Tasks</div>
+                    <div class="value" id="statOverdue" style="color:#dc2626;">0</div>
+                </div>
+            </div>
 
-        <!-- READ Table -->
-        <div class="card">
-            <h4>Your Tasks</h4>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Title</th>
-                        <th>Course</th>
-                        <th>Due Date</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="taskTableBody"></tbody>
-            </table>
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong>Overall Task Completion Progress</strong>
+                    <span id="progressPercentText" style="font-weight:700; color:var(--primary);">0%</span>
+                </div>
+                <div class="progress-track">
+                    <div id="overallProgressBar" class="progress-fill"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-bottom: 12px;">Upcoming &amp; Recent Tasks</h3>
+                <div id="dashboardRecentList"></div>
+            </div>
+        </section>
+
+        <!-- 2. My Tasks (Create/Edit + Filter/Sort + Table) -->
+        <section id="tasksSection" class="app-section" style="display:none;">
+            <div class="card">
+                <h3 id="formHeading" style="margin-bottom: 14px;">Add New Academic Task</h3>
+                <form id="taskForm" enctype="multipart/form-data">
+                    <input type="hidden" id="editTaskId">
+
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label for="taskTitle">Task Title *</label>
+                            <input type="text" id="taskTitle" placeholder="e.g., Web Lab Final Project" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="courseName">Course Name</label>
+                            <input type="text" id="courseName" placeholder="e.g., Web Engineering">
+                        </div>
+                        <div class="form-group">
+                            <label for="courseCode">Course Code *</label>
+                            <input type="text" id="courseCode" placeholder="e.g., CSE 3200" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="taskDescription">Task Description</label>
+                        <textarea id="taskDescription" placeholder="Notes, requirements, deliverables..."></textarea>
+                    </div>
+
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label for="taskCategory">Category</label>
+                            <select id="taskCategory">
+                                <option value="Assignment">Assignment</option>
+                                <option value="Lab Report">Lab Report</option>
+                                <option value="Quiz">Quiz</option>
+                                <option value="Exam">Exam</option>
+                                <option value="Project">Project</option>
+                                <option value="Presentation">Presentation</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="taskPriority">Priority</label>
+                            <select id="taskPriority">
+                                <option value="Low">Low</option>
+                                <option value="Medium" selected>Medium</option>
+                                <option value="High">High</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="taskStatus">Status</label>
+                            <select id="taskStatus">
+                                <option value="Pending" selected>Pending</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Completed">Completed</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label for="startDate">Start Date</label>
+                            <input type="date" id="startDate">
+                        </div>
+                        <div class="form-group">
+                            <label for="dueDate">Due Date *</label>
+                            <input type="date" id="dueDate" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="reminderAt">Reminder Date &amp; Time</label>
+                            <input type="datetime-local" id="reminderAt">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="taskAttachment">File Attachment (PDF, DOCX, JPG, PNG)</label>
+                        <input type="file" id="taskAttachment" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                    </div>
+
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <button type="submit" id="saveTaskBtn" class="btn">Add Task</button>
+                        <button type="button" class="btn btn-outline" onclick="resetTaskForm()">Reset</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-bottom: 12px;">Search, Filter &amp; Sort Tasks</h3>
+                <div class="filter-grid">
+                    <input type="text" id="searchInput" placeholder="Search title, course...">
+                    <select id="filterCategory">
+                        <option value="">All Categories</option>
+                        <option value="Assignment">Assignment</option>
+                        <option value="Lab Report">Lab Report</option>
+                        <option value="Quiz">Quiz</option>
+                        <option value="Exam">Exam</option>
+                        <option value="Project">Project</option>
+                        <option value="Presentation">Presentation</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <select id="filterPriority">
+                        <option value="">All Priorities</option>
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                    </select>
+                    <select id="filterStatus">
+                        <option value="">All Statuses</option>
+                        <option value="Pending">Pending</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                    <input type="date" id="filterDueDate" title="Filter by Due Date">
+                    <select id="sortTasks">
+                        <option value="upcoming">Sort: Upcoming Deadlines</option>
+                        <option value="newest">Sort: Newest First</option>
+                        <option value="oldest">Sort: Oldest First</option>
+                    </select>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline" id="clearFiltersBtn">Clear All Filters</button>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Course</th>
+                                <th>Category</th>
+                                <th>Priority</th>
+                                <th>Due Date</th>
+                                <th>Status</th>
+                                <th class="no-print">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="taskTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Placeholder Sections for Step 4 -->
+        <section id="calendarSection" class="app-section" style="display:none;">
+            <div class="card"><h3>Calendar View</h3><p style="color:var(--text-muted); margin-top:6px;">Loading in next step...</p></div>
+        </section>
+        <section id="coursesSection" class="app-section" style="display:none;">
+            <div class="card"><h3>My Courses</h3><p style="color:var(--text-muted); margin-top:6px;">Loading in next step...</p></div>
+        </section>
+        <section id="scheduleSection" class="app-section" style="display:none;">
+            <div class="card"><h3>Study Schedule</h3><p style="color:var(--text-muted); margin-top:6px;">Loading in next step...</p></div>
+        </section>
+
+        <!-- 6. Progress Report -->
+        <section id="progressSection" class="app-section" style="display:none;">
+            <div class="card">
+                <h3 style="margin-bottom: 12px;">Course-wise Progress Breakdown</h3>
+                <div id="courseProgressList"></div>
+            </div>
+        </section>
+
+        <section id="notificationsSection" class="app-section" style="display:none;">
+            <div class="card"><h3>Notifications</h3><p style="color:var(--text-muted); margin-top:6px;">Loading in next step...</p></div>
+        </section>
+        <section id="settingsSection" class="app-section" style="display:none;">
+            <div class="card"><h3>Settings</h3><p style="color:var(--text-muted); margin-top:6px;">Loading in next step...</p></div>
+        </section>
+    </main>
+</div>
+
+<!-- Task Details & Delete Confirmation Modal -->
+<div id="appModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 id="modalTitle">Details</h3>
+            <button type="button" class="btn btn-sm btn-outline" onclick="closeModal()">Close</button>
         </div>
+        <div id="modalBody"></div>
     </div>
+</div>
 
-    <script src="js/utils.js"></script>
-    <script src="js/dashboard.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/dashboard.js"></script>
 </body>
 </html>

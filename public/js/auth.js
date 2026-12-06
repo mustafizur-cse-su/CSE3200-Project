@@ -1,46 +1,32 @@
-// Redirect already logged-in users directly to the dashboard
-if (getUserSession()) {
-    window.location.href = 'index.html';
-}
+async function handleLogin(req, res) {
+    const { email, password } = req.body;
 
-const loginForm = document.getElementById('loginForm');
-const registerForm = document.getElementById('registerForm');
+    if (!email || !password) {
+        return res.status(400).json({ message: 'Email and password are required.' });
+    }
 
-/**
- * Handles user login form submission
- */
-if (loginForm) {
-    loginForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        try {
-            const email = document.getElementById('loginEmail').value.trim();
-            const password = document.getElementById('loginPassword').value;
-
-            const result = await apiRequest('/login', 'POST', { email, password });
-            saveUserSession(result.user);
-            window.location.href = 'index.html';
-        } catch (error) {
-            showAlert(error.message, 'error');
+    try {
+        const [rows] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
+        if (rows.length === 0 || rows[0].password !== password) {
+            return res.status(401).json({ message: 'Invalid email or password.' });
         }
-    });
+
+        const user = rows[0];
+        res.json({
+            message: 'Login successful!',
+            user: {
+                user_id: user.user_id,
+                first_name: user.first_name,
+                last_name: user.last_name,
+                full_name: user.full_name,
+                email: user.email
+            }
+        });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error during login.' });
+    }
 }
 
-/**
- * Handles new user registration form submission
- */
-if (registerForm) {
-    registerForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        try {
-            const full_name = document.getElementById('regName').value.trim();
-            const email = document.getElementById('regEmail').value.trim();
-            const password = document.getElementById('regPassword').value;
-
-            const result = await apiRequest('/register', 'POST', { full_name, email, password });
-            showAlert(result.message, 'success');
-            registerForm.reset();
-        } catch (error) {
-            showAlert(error.message, 'error');
-        }
-    });
-}
+app.post('/api/login', handleLogin);
+app.post('/login', handleLogin);

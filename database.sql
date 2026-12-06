@@ -25,6 +25,3 @@ CREATE TABLE tasks (
     due_date DATE NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
-
-
-/// hello

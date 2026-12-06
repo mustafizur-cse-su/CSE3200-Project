@@ -1,7 +1,7 @@
 CREATE DATABASE IF NOT EXISTS cse3200_task_db;
 USE cse3200_task_db;
 
--- 1. Existing users table ensure & add missing columns safely via procedure
+-- 1. Users table & missing column migration
 CREATE TABLE IF NOT EXISTS users (
     user_id INT AUTO_INCREMENT PRIMARY KEY,
     first_name VARCHAR(50) NOT NULL DEFAULT '',
@@ -71,8 +71,9 @@ CREATE TABLE IF NOT EXISTS courses (
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
 
--- 3. Tasks table
-CREATE TABLE IF NOT EXISTS tasks (
+-- 3. Tasks table (recreated cleanly with all new fields)
+DROP TABLE IF EXISTS tasks;
+CREATE TABLE tasks (
     task_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     title VARCHAR(180) NOT NULL,

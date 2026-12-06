@@ -9,6 +9,12 @@ document.getElementById('logoutBtn').addEventListener('click', logoutUser);
 const taskForm = document.getElementById('taskForm');
 const taskTableBody = document.getElementById('taskTableBody');
 let allTasks = [];
+let allCourses = [];
+let allSessions = [];
+let allNotifications = [];
+
+let calendarMode = 'month'; // 'month' | 'week' | 'day'
+let calendarAnchorDate = new Date();
 
 const sectionTitles = {
     dashboardSection: 'Dashboard Overview',
@@ -21,22 +27,25 @@ const sectionTitles = {
     settingsSection: 'Profile & Settings'
 };
 
-// Navigation switching
-document.querySelectorAll('.nav-item[data-section]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-        const targetId = btn.dataset.section;
-        document.querySelectorAll('.nav-item[data-section]').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-
-        document.querySelectorAll('.app-section').forEach((sec) => {
-            sec.style.display = sec.id === targetId ? 'block' : 'none';
-        });
-        document.getElementById('pageTitle').textContent = sectionTitles[targetId] || 'Dashboard';
-
-        if (typeof onSectionChanged === 'function') {
-            onSectionChanged(targetId);
-        }
+function openSection(targetId) {
+    document.querySelectorAll('.nav-item[data-section]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.section === targetId);
     });
+    document.querySelectorAll('.app-section').forEach((sec) => {
+        sec.style.display = sec.id === targetId ? 'block' : 'none';
+    });
+    document.getElementById('pageTitle').textContent = sectionTitles[targetId] || 'Dashboard';
+
+    if (targetId === 'calendarSection') renderCalendar();
+    if (targetId === 'coursesSection') loadCourses();
+    if (targetId === 'scheduleSection') loadStudySessions();
+    if (targetId === 'notificationsSection') loadNotifications();
+    if (targetId === 'progressSection') renderProgressReport();
+    if (targetId === 'settingsSection') populateProfileForm();
+}
+
+document.querySelectorAll('.nav-item[data-section]').forEach((btn) => {
+    btn.addEventListener('click', () => openSection(btn.dataset.section));
 });
 
 function getTodayDateString() {
@@ -49,13 +58,16 @@ function isTaskOverdue(task) {
     return dueStr && dueStr < getTodayDateString();
 }
 
+/* ==================== 1 & 2. TASKS & DASHBOARD ==================== */
 async function loadTasks() {
     try {
         allTasks = await apiRequest(`/tasks/${currentUser.user_id}`);
         updateStatsAndProgress();
         renderDashboardRecent();
-        renderCourseProgress();
+        renderProgressReport();
         applyFiltersAndSort();
+        renderCalendar();
+        renderCoursesTable();
     } catch (error) {
         showAlert(error.message, 'error');
     }
@@ -85,8 +97,7 @@ function renderDashboardRecent() {
         return;
     }
 
-    const upcoming = allTasks.slice(0, 5);
-    container.innerHTML = upcoming.map((t) => {
+    container.innerHTML = allTasks.slice(0, 6).map((t) => {
         const dueStr = String(t.due_date).split('T')[0];
         const badgeClass = t.status === 'Completed' ? 'badge-completed' : (isTaskOverdue(t) ? 'badge-overdue' : 'badge-pending');
         return `
@@ -101,40 +112,6 @@ function renderDashboardRecent() {
     }).join('');
 }
 
-function renderCourseProgress() {
-    const container = document.getElementById('courseProgressList');
-    if (!container) return;
-
-    if (!allTasks.length) {
-        container.innerHTML = '<div class="empty-state">Add tasks to see course-wise progress.</div>';
-        return;
-    }
-
-    const map = new Map();
-    allTasks.forEach((t) => {
-        const code = t.course_code || 'General';
-        if (!map.has(code)) map.set(code, { total: 0, completed: 0 });
-        const item = map.get(code);
-        item.total++;
-        if (t.status === 'Completed') item.completed++;
-    });
-
-    container.innerHTML = Array.from(map.entries()).map(([code, data]) => {
-        const pct = Math.round((data.completed / data.total) * 100);
-        return `
-            <div style="margin-bottom: 14px;">
-                <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:600;">
-                    <span>${escapeHtml(code)} (${data.completed}/${data.total} completed)</span>
-                    <span>${pct}%</span>
-                </div>
-                <div class="progress-track">
-                    <div class="progress-fill" style="width:${pct}%;"></div>
-                </div>
-            </div>
-        `;
-    }).join('');
-}
-
 function applyFiltersAndSort() {
     const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
     const cat = document.getElementById('filterCategory').value;
@@ -143,7 +120,7 @@ function applyFiltersAndSort() {
     const due = document.getElementById('filterDueDate').value;
     const sortBy = document.getElementById('sortTasks').value;
 
-    let filtered = allTasks.filter((t) => {
+    const filtered = allTasks.filter((t) => {
         const matchesQuery = !q ||
             (t.title || '').toLowerCase().includes(q) ||
             (t.course_name || '').toLowerCase().includes(q) ||
@@ -168,8 +145,10 @@ function applyFiltersAndSort() {
 
 ['searchInput', 'filterCategory', 'filterPriority', 'filterStatus', 'filterDueDate', 'sortTasks'].forEach((id) => {
     const el = document.getElementById(id);
-    if (el) el.addEventListener('input', applyFiltersAndSort);
-    if (el) el.addEventListener('change', applyFiltersAndSort);
+    if (el) {
+        el.addEventListener('input', applyFiltersAndSort);
+        el.addEventListener('change', applyFiltersAndSort);
+    }
 });
 
 document.getElementById('clearFiltersBtn').addEventListener('click', () => {
@@ -191,9 +170,6 @@ function renderTaskTable(tasks) {
 
     tasks.forEach((task) => {
         const dueStr = String(task.due_date).split('T')[0];
-        const statusClass = task.status === 'Completed'
-            ? 'badge-completed'
-            : (task.status === 'In Progress' ? 'badge-progress' : 'badge-pending');
         const prioClass = `badge-${String(task.priority || 'medium').toLowerCase()}`;
 
         const tr = document.createElement('tr');
@@ -206,10 +182,16 @@ function renderTaskTable(tasks) {
             <td>${escapeHtml(task.category || 'Assignment')}</td>
             <td><span class="badge ${prioClass}">${escapeHtml(task.priority || 'Medium')}</span></td>
             <td>${escapeHtml(dueStr)}</td>
-            <td><span class="badge ${statusClass}">${escapeHtml(task.status)}</span></td>
+            <td>
+                <select onchange="changeTaskStatus(${task.task_id}, this.value)" style="padding:4px 8px; border-radius:8px; border:1px solid var(--input-border); background:var(--surface-subtle); color:var(--text-main); font-size:12.5px; font-weight:600;">
+                    <option value="Pending" ${task.status === 'Pending' ? 'selected' : ''}>Pending</option>
+                    <option value="In Progress" ${task.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                    <option value="Completed" ${task.status === 'Completed' ? 'selected' : ''}>Completed</option>
+                </select>
+            </td>
             <td class="action-buttons no-print">
                 <button type="button" class="btn btn-sm btn-outline" onclick="viewTaskDetails(${task.task_id})">Details</button>
-                <button type="button" class="btn btn-sm btn-success" onclick="markCompleted(${task.task_id})">Complete</button>
+                <button type="button" class="btn btn-sm btn-success" onclick="changeTaskStatus(${task.task_id}, 'Completed')">Done</button>
                 <button type="button" class="btn btn-sm" onclick="populateEditForm(${task.task_id})">Edit</button>
                 <button type="button" class="btn btn-sm btn-danger" onclick="confirmDeleteTask(${task.task_id})">Delete</button>
             </td>
@@ -240,13 +222,11 @@ taskForm.addEventListener('submit', async (event) => {
             formData.append('attachment', fileInput.files[0]);
         }
 
-        const endpoint = editId ? `/tasks/${editId}` : '/tasks';
-        const method = editId ? 'PUT' : 'POST';
-        const res = await apiRequest(endpoint, method, formData, true);
-
+        const res = await apiRequest(editId ? `/tasks/${editId}` : '/tasks', editId ? 'PUT' : 'POST', formData, true);
         showAlert(res.message, 'success');
         resetTaskForm();
-        loadTasks();
+        await loadTasks();
+        await loadNotifications();
     } catch (error) {
         showAlert(error.message, 'error');
     }
@@ -256,7 +236,7 @@ function populateEditForm(taskId) {
     const task = allTasks.find((t) => t.task_id === taskId);
     if (!task) return;
 
-    document.querySelector('.nav-item[data-section="tasksSection"]').click();
+    openSection('tasksSection');
     document.getElementById('editTaskId').value = task.task_id;
     document.getElementById('taskTitle').value = task.title || '';
     document.getElementById('courseName').value = task.course_name || '';
@@ -273,7 +253,7 @@ function populateEditForm(taskId) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-async function markCompleted(taskId) {
+async function changeTaskStatus(taskId, nextStatus) {
     const task = allTasks.find((t) => t.task_id === taskId);
     if (!task) return;
     try {
@@ -286,11 +266,12 @@ async function markCompleted(taskId) {
             priority: task.priority || 'Medium',
             start_date: task.start_date ? String(task.start_date).split('T')[0] : '',
             due_date: String(task.due_date).split('T')[0],
-            status: 'Completed',
+            status: nextStatus,
             reminder_at: task.reminder_at || ''
         });
-        showAlert('Task marked as Completed!', 'success');
-        loadTasks();
+        showAlert(`Status updated to ${nextStatus}.`, 'success');
+        await loadTasks();
+        await loadNotifications();
     } catch (error) {
         showAlert(error.message, 'error');
     }
@@ -301,7 +282,7 @@ function viewTaskDetails(taskId) {
     if (!task) return;
 
     const attachmentHtml = task.attachment_path
-        ? `<p style="margin-top:8px;"><strong>Attachment:</strong> <a href="${escapeHtml(task.attachment_path)}" target="_blank">Download / View File</a></p>`
+        ? `<p style="margin-top:8px;"><strong>Attachment:</strong> <a href="${escapeHtml(task.attachment_path)}" target="_blank">Open Attached File</a></p>`
         : '<p style="margin-top:8px; color:var(--text-muted);"><strong>Attachment:</strong> None</p>';
 
     openModal(
@@ -346,6 +327,478 @@ function confirmDeleteTask(taskId) {
     });
 }
 
+function resetTaskForm() {
+    taskForm.reset();
+    document.getElementById('editTaskId').value = '';
+    document.getElementById('formHeading').textContent = 'Add New Academic Task';
+    document.getElementById('saveTaskBtn').textContent = 'Add Task';
+}
+
+/* ==================== 3. CALENDAR VIEW ==================== */
+function setCalendarMode(mode) {
+    calendarMode = mode;
+    ['Month', 'Week', 'Day'].forEach((label) => {
+        const btn = document.getElementById(`calView${label}`);
+        if (btn) {
+            btn.className = label.toLowerCase() === mode ? 'btn btn-sm' : 'btn btn-sm btn-outline';
+        }
+    });
+    renderCalendar();
+}
+
+document.getElementById('calViewMonth').addEventListener('click', () => setCalendarMode('month'));
+document.getElementById('calViewWeek').addEventListener('click', () => setCalendarMode('week'));
+document.getElementById('calViewDay').addEventListener('click', () => setCalendarMode('day'));
+
+document.getElementById('calTodayBtn').addEventListener('click', () => {
+    calendarAnchorDate = new Date();
+    renderCalendar();
+});
+
+document.getElementById('calPrevBtn').addEventListener('click', () => {
+    if (calendarMode === 'month') calendarAnchorDate.setMonth(calendarAnchorDate.getMonth() - 1);
+    else if (calendarMode === 'week') calendarAnchorDate.setDate(calendarAnchorDate.getDate() - 7);
+    else calendarAnchorDate.setDate(calendarAnchorDate.getDate() - 1);
+    renderCalendar();
+});
+
+document.getElementById('calNextBtn').addEventListener('click', () => {
+    if (calendarMode === 'month') calendarAnchorDate.setMonth(calendarAnchorDate.getMonth() + 1);
+    else if (calendarMode === 'week') calendarAnchorDate.setDate(calendarAnchorDate.getDate() + 7);
+    else calendarAnchorDate.setDate(calendarAnchorDate.getDate() + 1);
+    renderCalendar();
+});
+
+function toIsoDate(d) {
+    const yr = d.getFullYear();
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
+    const dy = String(d.getDate()).padStart(2, '0');
+    return `${yr}-${mo}-${dy}`;
+}
+
+function renderCalendar() {
+    const container = document.getElementById('calendarContainer');
+    const header = document.getElementById('calendarHeaderLabel');
+    if (!container || !header) return;
+
+    const year = calendarAnchorDate.getFullYear();
+    const month = calendarAnchorDate.getMonth();
+
+    if (calendarMode === 'day') {
+        const dateStr = toIsoDate(calendarAnchorDate);
+        header.textContent = calendarAnchorDate.toDateString();
+        const dayTasks = allTasks.filter((t) => String(t.due_date).split('T')[0] === dateStr);
+        if (!dayTasks.length) {
+            container.innerHTML = `<div class="empty-state">No tasks scheduled for ${dateStr}.</div>`;
+            return;
+        }
+        container.innerHTML = dayTasks.map((t) => {
+            const pClass = `prio-${String(t.priority || 'medium').toLowerCase()}`;
+            return `<div class="cal-event ${pClass}" style="padding:10px; font-size:13.5px;" onclick="viewTaskDetails(${t.task_id})">${escapeHtml(t.course_code)} — ${escapeHtml(t.title)} (${escapeHtml(t.status)})</div>`;
+        }).join('');
+        return;
+    }
+
+    if (calendarMode === 'week') {
+        const start = new Date(calendarAnchorDate);
+        start.setDate(start.getDate() - start.getDay());
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        header.textContent = `Week: ${toIsoDate(start)} to ${toIsoDate(end)}`;
+
+        let html = '<div class="calendar-grid">';
+        for (let i = 0; i < 7; i++) {
+            const cur = new Date(start);
+            cur.setDate(start.getDate() + i);
+            const iso = toIsoDate(cur);
+            const dayTasks = allTasks.filter((t) => String(t.due_date).split('T')[0] === iso);
+            html += `<div class="cal-day"><div class="cal-day-header">${cur.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</div>`;
+            dayTasks.forEach((t) => {
+                const pClass = `prio-${String(t.priority || 'medium').toLowerCase()}`;
+                html += `<div class="cal-event ${pClass}" onclick="viewTaskDetails(${t.task_id})">${escapeHtml(t.title)}</div>`;
+            });
+            html += '</div>';
+        }
+        html += '</div>';
+        container.innerHTML = html;
+        return;
+    }
+
+    // Monthly mode
+    header.textContent = calendarAnchorDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    let html = '<div class="calendar-grid">';
+    dayNames.forEach((dn) => {
+        html += `<div style="font-weight:700; text-align:center; font-size:12.5px; color:var(--text-muted);">${dn}</div>`;
+    });
+
+    for (let blank = 0; blank < firstDay; blank++) {
+        html += '<div class="cal-day" style="opacity:0.4;"></div>';
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+        const cur = new Date(year, month, d);
+        const iso = toIsoDate(cur);
+        const dayTasks = allTasks.filter((t) => String(t.due_date).split('T')[0] === iso);
+        html += `<div class="cal-day"><div class="cal-day-header">${d}</div>`;
+        dayTasks.forEach((t) => {
+            const pClass = `prio-${String(t.priority || 'medium').toLowerCase()}`;
+            html += `<div class="cal-event ${pClass}" title="${escapeHtml(t.title)}" onclick="viewTaskDetails(${t.task_id})">${escapeHtml(t.title)}</div>`;
+        });
+        html += '</div>';
+    }
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+/* ==================== 4. MY COURSES ==================== */
+async function loadCourses() {
+    try {
+        allCourses = await apiRequest(`/courses/${currentUser.user_id}`);
+        const datalist = document.getElementById('savedCourseCodes');
+        if (datalist) {
+            datalist.innerHTML = allCourses.map((c) => `<option value="${escapeHtml(c.course_code)}">${escapeHtml(c.course_name)}</option>`).join('');
+        }
+        renderCoursesTable();
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+}
+
+function renderCoursesTable() {
+    const tbody = document.getElementById('coursesTableBody');
+    if (!tbody) return;
+    if (!allCourses.length) {
+        tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">No courses added yet.</div></td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = allCourses.map((c) => {
+        const count = allTasks.filter((t) => (t.course_code || '').toLowerCase() === (c.course_code || '').toLowerCase()).length;
+        return `
+            <tr>
+                <td><strong>${escapeHtml(c.course_code)}</strong></td>
+                <td>${escapeHtml(c.course_name)}</td>
+                <td>${escapeHtml(c.instructor || '—')}</td>
+                <td>${escapeHtml(c.semester || '—')}</td>
+                <td><button type="button" class="btn btn-sm btn-outline" onclick="viewCourseTasks('${escapeHtml(c.course_code)}')">View (${count})</button></td>
+                <td class="action-buttons">
+                    <button type="button" class="btn btn-sm" onclick="editCourse(${c.course_id})">Edit</button>
+                    <button type="button" class="btn btn-sm btn-danger" onclick="deleteCourse(${c.course_id})">Delete</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+document.getElementById('courseForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const editId = document.getElementById('editCourseId').value;
+    const payload = {
+        user_id: currentUser.user_id,
+        course_name: document.getElementById('cName').value.trim(),
+        course_code: document.getElementById('cCode').value.trim(),
+        instructor: document.getElementById('cInstructor').value.trim(),
+        semester: document.getElementById('cSemester').value.trim()
+    };
+
+    try {
+        const res = await apiRequest(editId ? `/courses/${editId}` : '/courses', editId ? 'PUT' : 'POST', payload);
+        showAlert(res.message, 'success');
+        resetCourseForm();
+        loadCourses();
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+});
+
+function editCourse(courseId) {
+    const c = allCourses.find((item) => item.course_id === courseId);
+    if (!c) return;
+    document.getElementById('editCourseId').value = c.course_id;
+    document.getElementById('cName').value = c.course_name;
+    document.getElementById('cCode').value = c.course_code;
+    document.getElementById('cInstructor').value = c.instructor || '';
+    document.getElementById('cSemester').value = c.semester || '';
+    document.getElementById('courseFormHeading').textContent = 'Edit Course';
+    document.getElementById('saveCourseBtn').textContent = 'Update Course';
+}
+
+async function deleteCourse(courseId) {
+    try {
+        const res = await apiRequest(`/courses/${courseId}`, 'DELETE');
+        showAlert(res.message, 'success');
+        loadCourses();
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+}
+
+function viewCourseTasks(courseCode) {
+    const related = allTasks.filter((t) => (t.course_code || '').toLowerCase() === courseCode.toLowerCase());
+    if (!related.length) {
+        openModal(`Tasks for ${courseCode}`, '<p>No tasks linked to this course code yet.</p>');
+        return;
+    }
+    openModal(
+        `Tasks for ${courseCode}`,
+        related.map((t) => `<p style="padding:6px 0; border-bottom:1px solid var(--border);"><strong>${escapeHtml(t.title)}</strong> — Due: ${escapeHtml(String(t.due_date).split('T')[0])} (${escapeHtml(t.status)})</p>`).join('')
+    );
+}
+
+function resetCourseForm() {
+    document.getElementById('courseForm').reset();
+    document.getElementById('editCourseId').value = '';
+    document.getElementById('courseFormHeading').textContent = 'Add New Course';
+    document.getElementById('saveCourseBtn').textContent = 'Add Course';
+}
+
+/* ==================== 5. STUDY SCHEDULE ==================== */
+async function loadStudySessions() {
+    try {
+        allSessions = await apiRequest(`/study-sessions/${currentUser.user_id}`);
+        renderStudySessions();
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+}
+
+function renderStudySessions() {
+    const tbody = document.getElementById('studyTableBody');
+    const filterDay = document.getElementById('filterStudyDay').value;
+    if (!tbody) return;
+
+    const doneCount = allSessions.filter((s) => s.is_completed).length;
+    document.getElementById('studyCompletionSummary').textContent = `${doneCount}/${allSessions.length} Completed`;
+
+    const list = filterDay ? allSessions.filter((s) => s.day_of_week === filterDay) : allSessions;
+    if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">No study sessions scheduled.</div></td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = list.map((s) => `
+        <tr>
+            <td><strong>${escapeHtml(s.day_of_week)}</strong>${s.session_date ? `<br><small style="color:var(--text-muted);">${escapeHtml(String(s.session_date).split('T')[0])}</small>` : ''}</td>
+            <td>${escapeHtml(String(s.start_time).slice(0, 5))} - ${escapeHtml(String(s.end_time).slice(0, 5))}</td>
+            <td>${escapeHtml(s.subject)}</td>
+            <td>${escapeHtml(s.description || '—')}</td>
+            <td><span class="badge ${s.is_completed ? 'badge-completed' : 'badge-pending'}">${s.is_completed ? 'Completed' : 'Planned'}</span></td>
+            <td class="action-buttons">
+                <button type="button" class="btn btn-sm btn-success" onclick="toggleStudySession(${s.session_id})">${s.is_completed ? 'Undo' : 'Complete'}</button>
+                <button type="button" class="btn btn-sm btn-danger" onclick="deleteStudySession(${s.session_id})">Delete</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+document.getElementById('filterStudyDay').addEventListener('change', renderStudySessions);
+
+document.getElementById('studyForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+        const res = await apiRequest('/study-sessions', 'POST', {
+            user_id: currentUser.user_id,
+            subject: document.getElementById('studySubject').value.trim(),
+            day_of_week: document.getElementById('studyDay').value,
+            session_date: document.getElementById('studyDate').value,
+            start_time: document.getElementById('studyStart').value,
+            end_time: document.getElementById('studyEnd').value,
+            description: document.getElementById('studyDesc').value.trim()
+        });
+        showAlert(res.message, 'success');
+        document.getElementById('studyForm').reset();
+        loadStudySessions();
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+});
+
+async function toggleStudySession(sessionId) {
+    try {
+        await apiRequest(`/study-sessions/${sessionId}/toggle`, 'PATCH');
+        loadStudySessions();
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+}
+
+async function deleteStudySession(sessionId) {
+    try {
+        const res = await apiRequest(`/study-sessions/${sessionId}`, 'DELETE');
+        showAlert(res.message, 'success');
+        loadStudySessions();
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+}
+
+/* ==================== 6. PROGRESS REPORT ==================== */
+function renderProgressReport() {
+    const total = allTasks.length;
+    const completedTasks = allTasks.filter((t) => t.status === 'Completed');
+    const pendingCount = total - completedTasks.length;
+    const pct = total ? Math.round((completedTasks.length / total) * 100) : 0;
+
+    const now = new Date();
+    const weekAgo = new Date();
+    weekAgo.setDate(now.getDate() - 7);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const weeklyDone = completedTasks.filter((t) => new Date(t.due_date) >= weekAgo).length;
+    const monthlyDone = completedTasks.filter((t) => new Date(t.due_date) >= monthStart).length;
+
+    document.getElementById('repOverallPct').textContent = `${pct}%`;
+    document.getElementById('repCompVsPend').textContent = `${completedTasks.length} / ${pendingCount}`;
+    document.getElementById('repWeeklyCount').textContent = weeklyDone;
+    document.getElementById('repMonthlyCount').textContent = monthlyDone;
+
+    // Graphical bars for statuses & priorities
+    const chartBox = document.getElementById('statusChartContainer');
+    if (chartBox) {
+        const categories = [
+            { label: 'Completed Tasks', count: completedTasks.length, color: '#16a34a' },
+            { label: 'In Progress Tasks', count: allTasks.filter((t) => t.status === 'In Progress').length, color: '#2563eb' },
+            { label: 'Pending Tasks', count: allTasks.filter((t) => t.status === 'Pending').length, color: '#d97706' },
+            { label: 'High Priority Tasks', count: allTasks.filter((t) => t.priority === 'High').length, color: '#dc2626' }
+        ];
+        chartBox.innerHTML = categories.map((item) => {
+            const barPct = total ? Math.round((item.count / total) * 100) : 0;
+            return `
+                <div style="margin-bottom:12px;">
+                    <div style="display:flex; justify-content:space-between; font-size:13.5px; font-weight:600;">
+                        <span>${item.label}</span>
+                        <span>${item.count} (${barPct}%)</span>
+                    </div>
+                    <div class="progress-track">
+                        <div style="height:100%; width:${barPct}%; background:${item.color}; transition:width 0.3s ease;"></div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // Course-wise breakdown
+    const courseBox = document.getElementById('courseProgressList');
+    if (!courseBox) return;
+    if (!total) {
+        courseBox.innerHTML = '<div class="empty-state">Add tasks to see course-wise progress.</div>';
+        return;
+    }
+
+    const map = new Map();
+    allTasks.forEach((t) => {
+        const code = t.course_code || 'General';
+        if (!map.has(code)) map.set(code, { total: 0, completed: 0 });
+        const item = map.get(code);
+        item.total++;
+        if (t.status === 'Completed') item.completed++;
+    });
+
+    courseBox.innerHTML = Array.from(map.entries()).map(([code, data]) => {
+        const cPct = Math.round((data.completed / data.total) * 100);
+        return `
+            <div style="margin-bottom: 14px;">
+                <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:600;">
+                    <span>${escapeHtml(code)} (${data.completed}/${data.total} completed)</span>
+                    <span>${cPct}%</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" style="width:${cPct}%;"></div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+/* ==================== 7. NOTIFICATIONS ==================== */
+async function loadNotifications() {
+    try {
+        allNotifications = await apiRequest(`/notifications/${currentUser.user_id}`);
+        const unread = allNotifications.filter((n) => !n.is_read).length;
+
+        const badge = document.getElementById('unreadBadge');
+        const topCount = document.getElementById('topUnreadCount');
+        if (badge) {
+            badge.textContent = unread;
+            badge.style.display = unread > 0 ? 'inline-block' : 'none';
+        }
+        if (topCount) topCount.textContent = unread;
+
+        const list = document.getElementById('notificationsList');
+        if (!list) return;
+        if (!allNotifications.length) {
+            list.innerHTML = '<div class="empty-state">No notifications right now.</div>';
+            return;
+        }
+
+        list.innerHTML = allNotifications.map((n) => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:12px; border:1px solid var(--border); border-radius:10px; margin-bottom:10px; background:${n.is_read ? 'transparent' : 'var(--surface-subtle)'}; gap:10px; flex-wrap:wrap;">
+                <div>
+                    <span class="badge ${n.type === 'overdue' ? 'badge-overdue' : (n.type === 'completed' ? 'badge-completed' : 'badge-progress')}" style="margin-right:6px;">${escapeHtml(n.type.toUpperCase())}</span>
+                    <strong>${escapeHtml(n.title)}</strong>
+                    <p style="font-size:13.5px; color:var(--text-muted); margin-top:4px;">${escapeHtml(n.message)}</p>
+                </div>
+                ${n.is_read ? '<small style="color:var(--text-muted);">Read</small>' : `<button type="button" class="btn btn-sm btn-outline" onclick="markNotificationRead(${n.notification_id})">Mark Read</button>`}
+            </div>
+        `).join('');
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+async function markNotificationRead(id) {
+    try {
+        await apiRequest(`/notifications/${id}/read`, 'PATCH');
+        loadNotifications();
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+}
+
+document.getElementById('markAllReadBtn').addEventListener('click', async () => {
+    try {
+        await apiRequest(`/notifications/user/${currentUser.user_id}/read-all`, 'PATCH');
+        loadNotifications();
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+});
+
+/* ==================== 8. SETTINGS & PROFILE ==================== */
+function populateProfileForm() {
+    const user = getUserSession();
+    if (!user) return;
+    document.getElementById('profFirstName').value = user.first_name || '';
+    document.getElementById('profLastName').value = user.last_name || '';
+    document.getElementById('profEmail').value = user.email || '';
+    document.getElementById('profPhone').value = user.phone || '';
+    document.getElementById('profDob').value = user.dob ? String(user.dob).split('T')[0] : '';
+    document.getElementById('profNewPassword').value = '';
+}
+
+document.getElementById('profileForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+        const res = await apiRequest(`/users/${currentUser.user_id}`, 'PUT', {
+            first_name: document.getElementById('profFirstName').value.trim(),
+            last_name: document.getElementById('profLastName').value.trim(),
+            phone: document.getElementById('profPhone').value.trim(),
+            dob: document.getElementById('profDob').value,
+            password: document.getElementById('profNewPassword').value
+        });
+        saveUserSession(res.user);
+        document.getElementById('welcomeUser').textContent = `Logged in as ${res.user.full_name} (${res.user.email})`;
+        showAlert(res.message, 'success');
+    } catch (error) {
+        showAlert(error.message, 'error');
+    }
+});
+
+/* ==================== SHARED MODAL ==================== */
 function openModal(title, htmlContent) {
     document.getElementById('modalTitle').textContent = title;
     document.getElementById('modalBody').innerHTML = htmlContent;
@@ -360,11 +813,10 @@ function closeModalOnBackdrop(event) {
     if (event.target.id === 'appModal') closeModal();
 }
 
-function resetTaskForm() {
-    taskForm.reset();
-    document.getElementById('editTaskId').value = '';
-    document.getElementById('formHeading').textContent = 'Add New Academic Task';
-    document.getElementById('saveTaskBtn').textContent = 'Add Task';
-}
-
-loadTasks();
+// Initial Data Bootstrap
+(async function initApp() {
+    await loadCourses();
+    await loadTasks();
+    await loadStudySessions();
+    await loadNotifications();
+})();
